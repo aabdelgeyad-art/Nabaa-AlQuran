@@ -256,7 +256,7 @@ private fun SurahIndexView(
         }
     }
 }
-
+}
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MushafContinuousPagesView(
@@ -355,4 +355,4 @@ private fun MushafContinuousPagesView(
         }
     }
 }
-}
+
