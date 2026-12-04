@@ -224,5 +224,169 @@ private fun MushafPagesView(
                         Text("الجزء $headerJuz • الوجه $currentPageNum من 604", color = RoyalGold, fontSize = 12.sp)
                     }
                 }
-                Row {
+                                Row {
+                    IconButton(onClick = { if (fontSizeSp > 16) fontSizeSp -= 2 }) {
+                        Text("أ-", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    IconButton(onClick = { if (fontSizeSp < 32) fontSizeSp += 2 }) {
+                        Text("أ+", color = RoyalGold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) { pageIndex ->
+            val pageNum = pageIndex + 1
+            val ayahs = pagesMap[pageNum].orEmpty()
+
+            Card(
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(2.dp, RoyalGold)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        val annotatedPage = buildAnnotatedString {
+                            ayahs.forEach { ayah ->
+                                if (ayah.numberInSurah == 1) {
+                                    withStyle(SpanStyle(color = RoyalEmerald, fontWeight = FontWeight.Bold, fontSize = (fontSizeSp + 2).sp)) {
+                                        append("\n﴿ ${ayah.surahName} ﴾\n")
+                                    }
+                                    if (ayah.surahNumber != 1 && ayah.surahNumber != 9) {
+                                        withStyle(SpanStyle(color = RoyalGold, fontWeight = FontWeight.Bold, fontSize = fontSizeSp.sp)) {
+                                            append("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n")
+                                        }
+                                    }
+                                }
+                                val isSelected = selectedAyah?.number == ayah.number
+                                withStyle(
+                                    SpanStyle(
+                                        color = if (isSelected) RoyalEmerald else MaterialTheme.colorScheme.onSurface,
+                                        background = if (isSelected) RoyalGold.copy(alpha = 0.28f) else Color.Transparent,
+                                        fontSize = fontSizeSp.sp
+                                    )
+                                ) {
+                                    append(ayah.text)
+                                }
+                                withStyle(SpanStyle(color = RoyalGold, fontWeight = FontWeight.Bold, fontSize = (fontSizeSp - 2).sp)) {
+                                    append(" ﴿${ayah.numberInSurah}﴾ ")
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = annotatedPage,
+                            textAlign = TextAlign.Justify,
+                            lineHeight = (fontSizeSp * 1.85).sp,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (ayahs.isNotEmpty()) {
+                                    val idx = ayahs.indexOfFirst { it.number == selectedAyah?.number }
+                                    selectedAyah = ayahs[(idx + 1) % ayahs.size]
+                                }
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            if (pagerState.currentPage > 0) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                        }) { Text("الوجه السابق") }
+
+                        Surface(shape = CircleShape, color = RoyalEmerald, modifier = Modifier.size(34.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("$pageNum", color = RoyalGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+
+                        TextButton(onClick = {
+                            if (pagerState.currentPage < 603) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        }) { Text("الوجه التالي") }
+                    }
+                }
+            }
+        }
+
+        selectedAyah?.let { ayah ->
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, RoyalGold),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text(
+                        "${ayah.surahName} - آية ${ayah.numberInSurah}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RoyalEmerald
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            if (isPlaying) {
+                                mediaPlayer.pause()
+                                isPlaying = false
+                            } else {
+                                playAyah(ayah)
+                            }
+                        }) {
+                            Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.VolumeUp, null, tint = RoyalEmerald)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isPlaying) "إيقاف" else "استماع للآية")
+                        }
+
+                        TextButton(onClick = { showTafseerDialog = true }) {
+                            Icon(Icons.Rounded.AutoStories, null, tint = RoyalEmerald)
+                            Spacer(Modifier.width(4.dp))
+                            Text("التفسير")
+                        }
+
+                        TextButton(onClick = { onToggleFavorite(ayah.number) }) {
+                            val isFav = favoriteAyahs.contains(ayah.number)
+                            Icon(if (isFav) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null, tint = RoyalGold)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isFav) "محفوظة" else "حفظ")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showTafseerDialog && selectedAyah != null) {
+        AlertDialog(
+            onDismissRequest = { showTafseerDialog = false },
+            title = { Text("التفسير الميسر - ${selectedAyah!!.surahName} (${selectedAyah!!.numberInSurah})", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(selectedAyah!!.text, fontWeight = FontWeight.Bold, color = RoyalEmerald, fontSize = 17.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(selectedAyah!!.tafseer, fontSize = 15.sp, lineHeight = 24.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTafseerDialog = false }) { Text("إغلاق") }
+            }
+        )
+    }
+}
+
                   
