@@ -207,4 +207,152 @@ fun TasmeeScreen(onBack: () -> Unit) {
                                         selectedSurahIndex = index
                                         currentAyahIdx = 0
                                         revealedWordsCount = 0
-                                      
+                                               hintLettersCount = 0
+                                        errorMessage = null
+                                        expandedSurahMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(14.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(2.dp, RoyalGold)
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "اقرأ في المايكروفون وستظهر الآيات المخفية تدريجيًا:",
+                    fontSize = 13.sp,
+                    color = RoyalEmerald,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val pageText = buildAnnotatedString {
+                    ayahs.forEachIndexed { aIdx, ayah ->
+                        val words = ayah.text.split(" ").filter { it.isNotBlank() }
+                        when {
+                            aIdx < currentAyahIdx -> {
+                                withStyle(SpanStyle(color = RoyalEmerald, fontSize = 21.sp, fontWeight = FontWeight.Medium)) {
+                                    append(ayah.text)
+                                }
+                            }
+                            aIdx == currentAyahIdx -> {
+                                words.forEachIndexed { wIdx, word ->
+                                    when {
+                                        wIdx < revealedWordsCount -> {
+                                            withStyle(SpanStyle(color = RoyalEmerald, fontSize = 21.sp, fontWeight = FontWeight.Bold)) {
+                                                append("$word ")
+                                            }
+                                        }
+                                        wIdx == revealedWordsCount && hintLettersCount > 0 -> {
+                                            val shownPart = word.take(hintLettersCount)
+                                            withStyle(SpanStyle(color = RoyalGold, fontSize = 21.sp, fontWeight = FontWeight.Bold)) {
+                                                append("$shownPart••• ")
+                                            }
+                                        }
+                                        else -> {
+                                            withStyle(SpanStyle(color = Color.Gray.copy(alpha = 0.35f), fontSize = 20.sp)) {
+                                                append("ـــــ ")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                withStyle(SpanStyle(color = Color.Gray.copy(alpha = 0.25f), fontSize = 19.sp)) {
+                                    append("•••• •••• •••• ")
+                                }
+                            }
+                        }
+                        withStyle(SpanStyle(color = RoyalGold, fontWeight = FontWeight.Bold, fontSize = 18.sp)) {
+                            append(" ﴿${ayah.numberInSurah}﴾ ")
+                        }
+                    }
+                }
+
+                Text(text = pageText, textAlign = TextAlign.Justify, lineHeight = 38.sp)
+            }
+        }
+
+        if (errorMessage != null) {
+            Surface(color = Color(0xFFFFEBEE), modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), shape = RoundedCornerShape(10.dp)) {
+                Text(errorMessage!!, color = Color(0xFFB71C1C), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(10.dp))
+            }
+        } else if (spokenPreview.isNotBlank()) {
+            Text("ما تم التقاطه: $spokenPreview", fontSize = 12.sp, color = RoyalEmerald, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            val activeAyah = ayahs.getOrNull(currentAyahIdx)
+            val activeWords = activeAyah?.text?.split(" ")?.filter { it.isNotBlank() }.orEmpty()
+
+            OutlinedButton(onClick = {
+                if (revealedWordsCount < activeWords.size) {
+                    hintLettersCount = (hintLettersCount + 2).coerceAtMost(activeWords[revealedWordsCount].length)
+                }
+            }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                Text("تلميح حرف", fontSize = 12.sp)
+            }
+
+            OutlinedButton(onClick = {
+                if (revealedWordsCount < activeWords.size) {
+                    revealedWordsCount++
+                    hintLettersCount = 0
+                    errorMessage = null
+                    if (revealedWordsCount >= activeWords.size && currentAyahIdx + 1 < ayahs.size) {
+                        currentAyahIdx++
+                        revealedWordsCount = 0
+                    }
+                }
+            }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                Text("تلميح كلمة", fontSize = 12.sp)
+            }
+
+            OutlinedButton(onClick = {
+                if (currentAyahIdx < ayahs.size) {
+                    currentAyahIdx++
+                    revealedWordsCount = 0
+                    hintLettersCount = 0
+                    errorMessage = null
+                }
+            }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                Text("تلميح آية", fontSize = 12.sp)
+            }
+
+            IconButton(onClick = {
+                activeAyah?.let {
+                    if (isPlayingAudio) { mediaPlayer.pause(); isPlayingAudio = false } else playCurrentAyah(it)
+                }
+            }) {
+                Icon(if (isPlayingAudio) Icons.Rounded.Pause else Icons.Rounded.VolumeUp, "استماع", tint = RoyalEmerald)
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
+            FloatingActionButton(
+                onClick = { if (isListening) speechRecognizer.stopListening() else startListening() },
+                containerColor = if (isListening) Color(0xFFC62828) else RoyalEmerald,
+                shape = CircleShape,
+                modifier = Modifier.size(64.dp)
+            ) {
+                Icon(
+                    if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                    contentDescription = "ابدأ التسميع",
+                    tint = RoyalGold,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+    }
+}
+
