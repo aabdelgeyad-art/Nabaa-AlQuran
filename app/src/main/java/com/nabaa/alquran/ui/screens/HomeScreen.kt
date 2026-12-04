@@ -1,6 +1,5 @@
 package com.nabaa.alquran.ui.screens
 
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -166,4 +165,3 @@ fun HomeScreen(isDarkTheme: Boolean, onToggleTheme: () -> Unit, onSectionClick: 
         }
     }
 }
-
