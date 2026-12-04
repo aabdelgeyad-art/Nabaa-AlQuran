@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
@@ -57,6 +58,10 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("com.google.code.gson:gson:2.10.1")
 
+    // مكتبة التعرف على الصوت بدون إنترنت (Offline Speech Recognition)
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("net.java.dev.jna:jna:5.14.0@aar")
+
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
@@ -67,4 +72,3 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")
 }
-
