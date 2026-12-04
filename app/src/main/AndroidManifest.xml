@@ -13,10 +13,10 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_launcher_nabaa"
+        android:icon="@mipmap/ic_launcher_nabaa"
         android:label="@string/app_name"
         android:largeHeap="true"
-        android:roundIcon="@drawable/ic_launcher_nabaa"
+        android:roundIcon="@mipmap/ic_launcher_nabaa"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
