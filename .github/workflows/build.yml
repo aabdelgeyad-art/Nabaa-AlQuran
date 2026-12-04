@@ -29,15 +29,9 @@ jobs:
       - name: Download Full Quran Data and Offline Arabic Model
         run: |
           mkdir -p app/src/main/assets
-          HOST="api.alquran.cloud"
-          BASE="https://$HOST/v1/quran"
-          curl -fL -s "$BASE/quran-uthmani" -o app/src/main/assets/quran_uthmani.json
-          curl -fL -s "$BASE/quran-simple-clean" -o app/src/main/assets/quran_simple.json
-          curl -fL -s "$BASE/ar.muyassar" -o app/src/main/assets/tafseer_muyassar.json
-          wget -q "https://huggingface.co" -O model-ar.zip
-          unzip -q model-ar.zip -d app/src/main/assets/
-          mv app/src/main/assets/vosk-model-ar-mgb2-0.4 app/src/main/assets/model-ar
-          rm -f model-ar.zip
+          pip install -q huggingface_hub
+          python3 -c "import urllib.request; b='https://alquran.cloud'; urllib.request.urlretrieve(b+'quran-uthmani','app/src/main/assets/quran_uthmani.json'); urllib.request.urlretrieve(b+'quran-simple-clean','app/src/main/assets/quran_simple.json'); urllib.request.urlretrieve(b+'ar.muyassar','app/src/main/assets/tafseer_muyassar.json')"
+          python3 -c "from huggingface_hub import hf_hub_download; import zipfile, shutil; p=hf_hub_download('rhasspy/vosk-models','ar/vosk-model-ar-mgb2-0.4.zip'); zipfile.ZipFile(p).extractall('app/src/main/assets/'); shutil.move('app/src/main/assets/vosk-model-ar-mgb2-0.4','app/src/main/assets/model-ar')"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
