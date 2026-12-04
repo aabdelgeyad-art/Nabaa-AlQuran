@@ -12,6 +12,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Download Full Quran Data (604 Pages)
+        run: |
+          mkdir -p app/src/main/assets
+          HOST="api.alquran.cloud"
+          BASE="https://$HOST/v1/quran"
+          curl -L -s "$BASE/quran-uthmani" -o app/src/main/assets/quran_uthmani.json
+          curl -L -s "$BASE/quran-simple-clean" -o app/src/main/assets/quran_simple.json
+          curl -L -s "$BASE/ar.muyassar" -o app/src/main/assets/tafseer_muyassar.json
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
