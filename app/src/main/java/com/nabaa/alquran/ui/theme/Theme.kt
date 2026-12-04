@@ -1,47 +1,65 @@
 package com.nabaa.alquran.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.app.Activity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-val RoyalEmerald = Color(0xFF0B4F3A)
-val RoyalGold = Color(0xFFD4AF37)
-val SoftGold = Color(0xFFE6C86E)
-val CreamBackground = Color(0xFFFAF6EE)
-val CreamSurface = Color(0xFFF3ECE0)
-val DarkBackground = Color(0xFF0E1714)
-val DarkSurface = Color(0xFF16241F)
+// لوحة الألوان الملكية: أزرق ليلي داكن مع لمسات ذهبية
+val NightBlueBackground = Color(0xFF0A1628)   // خلفية التطبيق الرئيسية
+val NightBlueSurface = Color(0xFF13243D)      // لون البطاقات والقوائم
+val NightBlueHeader = Color(0xFF07101E)       // لون الشريط العلوي والسفلي
+val RoyalGold = Color(0xFFD4AF37)             // الذهبي الأساسي للأيقونات والحدود
+val SoftGold = Color(0xFFE8C868)              // الذهبي الفاتح للنصوص المميزة
+val PearlWhite = Color(0xFFF8FAFC)            // الأبيض اللؤلؤي للنصوص والآيات
+val MutedSilver = Color(0xFFA8B5C8)           // الفضي الهادئ للنصوص الفرعية
 
-private val LightColors = lightColorScheme(
-    primary = RoyalEmerald,
-    onPrimary = Color.White,
-    secondary = RoyalGold,
-    onSecondary = Color(0xFF1A1400),
-    background = CreamBackground,
-    onBackground = Color(0xFF1A2420),
-    surface = CreamSurface,
-    onSurface = Color(0xFF1A2420)
-)
+// الإبقاء على الأسماء القديمة لضمان عدم حدوث أي خطأ في الملفات الأخرى
+val RoyalEmerald = NightBlueHeader
+val CreamBackground = NightBlueBackground
+val CreamSurface = NightBlueSurface
+val DarkBackground = NightBlueBackground
+val DarkSurface = NightBlueSurface
 
-private val DarkColors = darkColorScheme(
-    primary = SoftGold,
-    onPrimary = Color(0xFF1A1400),
-    secondary = RoyalGold,
-    onSecondary = Color.Black,
-    background = DarkBackground,
-    onBackground = Color(0xFFF2EFE9),
-    surface = DarkSurface,
-    onSurface = Color(0xFFF2EFE9)
+private val RoyalNightColors = darkColorScheme(
+    primary = RoyalGold,
+    onPrimary = NightBlueHeader,
+    primaryContainer = NightBlueHeader,
+    onPrimaryContainer = SoftGold,
+    secondary = SoftGold,
+    onSecondary = NightBlueHeader,
+    background = NightBlueBackground,
+    onBackground = PearlWhite,
+    surface = NightBlueSurface,
+    onSurface = PearlWhite,
+    surfaceVariant = NightBlueSurface,
+    onSurfaceVariant = MutedSilver,
+    outline = RoyalGold.copy(alpha = 0.4f)
 )
 
 @Composable
 fun NabaaAlQuranTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colors = if (darkTheme) DarkColors else LightColors
-    MaterialTheme(colorScheme = colors, content = content)
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            window.statusBarColor = NightBlueHeader.toArgb()
+            window.navigationBarColor = NightBlueHeader.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = RoyalNightColors,
+        content = content
+    )
 }
