@@ -1,3 +1,4 @@
+
 name: Build NabaaAlQuran APK
 
 on:
@@ -8,36 +9,58 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set Custom App Icon
         run: |
-          rm -rf app/src/main/res/mipmap-anydpi-v26
           mkdir -p app/src/main/res/drawable
-          ICON_FILE=$(ls *.png 2>/dev/null | head -n 1)
+          ICON_FILE=$(find . -maxdepth 1 -name '*.png' | head -n 1)
           if [ -n "$ICON_FILE" ]; then
-            cp "$ICON_FILE" "app/src/main/res/drawable/ic_launcher_nabaa.png"
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               mkdir -p "app/src/main/res/$dir"
-              cp "$ICON_FILE" "app/src/main/res/$dir/ic_launcher_nabaa.png"
               cp "$ICON_FILE" "app/src/main/res/$dir/ic_launcher.png"
+              cp "$ICON_FILE" "app/src/main/res/$dir/ic_launcher_nabaa.png"
             done
           fi
 
-      - name: Download Full Quran Data and Offline Arabic Model
+      - name: Download Quran Data
         run: |
+          set -e
           mkdir -p app/src/main/assets
-          pip install -q huggingface_hub
-          python3 -c "import urllib.request; b='https://alquran.cloud'; urllib.request.urlretrieve(b+'quran-uthmani','app/src/main/assets/quran_uthmani.json'); urllib.request.urlretrieve(b+'quran-simple-clean','app/src/main/assets/quran_simple.json'); urllib.request.urlretrieve(b+'ar.muyassar','app/src/main/assets/tafseer_muyassar.json')"
-          python3 -c "from huggingface_hub import hf_hub_download; import zipfile, shutil; p=hf_hub_download('rhasspy/vosk-models','ar/vosk-model-ar-mgb2-0.4.zip'); zipfile.ZipFile(p).extractall('app/src/main/assets/'); shutil.move('app/src/main/assets/vosk-model-ar-mgb2-0.4','app/src/main/assets/model-ar')"
+
+          curl -fL --retry 3 \
+            https://api.alquran.cloud/v1/quran/quran-uthmani \
+            -o app/src/main/assets/quran_uthmani.json
+
+          curl -fL --retry 3 \
+            https://api.alquran.cloud/v1/quran/quran-simple-clean \
+            -o app/src/main/assets/quran_simple.json
+
+          curl -fL --retry 3 \
+            https://api.alquran.cloud/v1/quran/ar.muyassar \
+            -o app/src/main/assets/tafseer_muyassar.json
+
+      - name: Download Arabic Speech Model
+        run: |
+          set -e
+          cd app/src/main/assets
+
+          curl -fL --retry 3 \
+            https://huggingface.co/rhasspy/vosk-models/resolve/main/ar/vosk-model-ar-mgb2-0.4.zip \
+            -o model-ar.zip
+
+          unzip -q model-ar.zip
+          mv vosk-model-ar-mgb2-0.4 model-ar
+          rm model-ar.zip
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
-          distribution: 'temurin'
+          distribution: temurin
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
