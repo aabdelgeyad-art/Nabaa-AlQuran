@@ -1,6 +1,8 @@
 package com.nabaa.alquran.ui.screens
 
 import android.media.MediaPlayer
+import androidx.compose.foundation.ExperimentalFoundationApi
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -158,6 +160,7 @@ private fun SurahIndexView(
         }
     }
 }
+@OptIn(ExperimentalFoundationApi::class)
 
 @Composable
 private fun MushafPagesView(
