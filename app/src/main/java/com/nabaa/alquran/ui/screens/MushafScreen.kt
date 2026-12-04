@@ -355,3 +355,4 @@ private fun MushafContinuousPagesView(
         }
     }
 }
+}
