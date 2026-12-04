@@ -206,4 +206,148 @@ fun TafseerScreen(onBack: () -> Unit) {
                         Spacer(Modifier.height(6.dp))
                         Text(ayah.tafseer, fontSize = 14.sp, lineHeight = 23.sp)
                     }
-                    
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val allAyahs = remember { QuranRepository.getSurahs(context).flatMap { it.ayahs } }
+    var query by remember { mutableStateOf("") }
+    val results = remember(query) {
+        if (query.trim().length < 2) emptyList()
+        else allAyahs.filter { it.textSimple.contains(query.trim()) || it.text.contains(query.trim()) }.take(60)
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TopSectionBar("البحث القرآني الفوري", onBack)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("اكتب كلمة أو جزءًا من آية...") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = RoyalEmerald) },
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            shape = RoundedCornerShape(14.dp)
+        )
+        LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(results) { ayah ->
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text("${ayah.surahName} • آية ${ayah.numberInSurah} • وجه ${ayah.page}", color = RoyalEmerald, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(ayah.text, fontSize = 17.sp, lineHeight = 28.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HifzPlanScreen(onBack: () -> Unit) {
+    val plans = listOf(
+        Triple("خطة حفظ جزء عمّ وتبارك", "نصف وجه يوميًا • المدة: شهران", 0.65f),
+        Triple("خطة حفظ القرآن في سنتين", "وجه واحد يوميًا مع مراجعة 5 أوجه", 0.30f),
+        Triple("خطة المراجعة المكثفة", "مراجعة جزء كامل يوميًا", 0.80f)
+    )
+    var dailyDone by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TopSectionBar("الحفظ والمراجعة الذكية", onBack)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = RoyalEmerald), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("ورد اليوم: حفظ وجه + مراجعة 3 أوجه", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { dailyDone = !dailyDone },
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black)
+                    ) {
+                        Text(if (dailyDone) "تم إنجاز ورد اليوم ✓" else "تأكيد إنجاز ورد اليوم")
+                    }
+                }
+            }
+            plans.forEach { (title, desc, prog) ->
+                Card(modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(desc, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth(), color = RoyalEmerald)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FavoritesScreen(favoriteAyahs: Set<Int>, onToggleFavorite: (Int) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val allAyahs = remember { QuranRepository.getSurahs(context).flatMap { it.ayahs } }
+    val favList = remember(favoriteAyahs) { allAyahs.filter { favoriteAyahs.contains(it.number) } }
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TopSectionBar("الآيات المحفوظة في المفضلة", onBack)
+        if (favList.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("لا توجد آيات محفوظة بعد. اضغط على أي آية في المصحف لحفظها.")
+            }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(favList) { ayah ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${ayah.surahName} - آية ${ayah.numberInSurah}", fontWeight = FontWeight.Bold, color = RoyalEmerald)
+                                IconButton(onClick = { onToggleFavorite(ayah.number) }) {
+                                    Icon(Icons.Rounded.Delete, null, tint = Color.Red)
+                                }
+                            }
+                            Text(ayah.text, fontSize = 17.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatsAndSettingsScreen(
+    isStats: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    favoriteCount: Int,
+    onBack: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TopSectionBar(if (isStats) "إحصائيات التلاوة والحفظ" else "الإعدادات", onBack)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (isStats) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("عدد سور المصحف المتاحة: 114 سورة (604 وجه)", fontWeight = FontWeight.Bold)
+                        Text("الآيات المحفوظة في المفضلة: $favoriteCount آية")
+                        Text("حالة المصحف: يعمل بدون إنترنت بالكامل ✓", color = RoyalEmerald, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(
+                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("الوضع الليلي المريح للعين", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Switch(checked = isDarkTheme, onCheckedChange = { onToggleTheme() })
+                    }
+                }
+            }
+        }
+    }
+}
+
