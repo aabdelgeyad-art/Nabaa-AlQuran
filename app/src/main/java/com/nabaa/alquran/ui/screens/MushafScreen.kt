@@ -226,3 +226,132 @@ private fun SurahIndexView(
                                         color = SoftGold,
                                         fontSize = 15.sp,
                                         
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            VerticalDivider(
+                                thickness = 1.dp,
+                                color = RoyalGold.copy(alpha = 0.35f)
+                            )
+
+                            // النصف الأيسر: رقم السورة
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "رقم ${surah.number}",
+                                    color = PearlWhite,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MushafContinuousPagesView(
+    initialPage: Int,
+    surahs: List<Surah>,
+    pagesMap: Map<Int, List<Ayah>>,
+    favoriteAyahs: Set<Int>,
+    onToggleFavorite: (Int) -> Unit,
+    onBackToIndex: () -> Unit
+) {
+    val sortedPages = remember(pagesMap) { pagesMap.keys.sorted() }
+    val initialIndex = remember(sortedPages, initialPage) {
+        sortedPages.indexOf(initialPage).coerceAtLeast(0)
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NightBlueBackground)
+    ) {
+        Surface(color = NightBlueHeader, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBackToIndex) {
+                        Icon(Icons.Rounded.ArrowForward, "رجوع للفهرس", tint = RoyalGold)
+                    }
+                    Text(
+                        text = "المصحف الشريف",
+                        color = PearlWhite,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(items = sortedPages, key = { it }) { pageNumber ->
+                val pageAyahs = pagesMap[pageNumber].orEmpty()
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = NightBlueSurface),
+                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = buildAnnotatedString {
+                                pageAyahs.forEach { ayah ->
+                                    append(ayah.text)
+                                    withStyle(SpanStyle(color = RoyalGold, fontWeight = FontWeight.Bold)) {
+                                        append(" ﴿${ayah.numberInSurah}﴾ ")
+                                    }
+                                }
+                            },
+                            color = PearlWhite,
+                            fontSize = 20.sp,
+                            lineHeight = 36.sp,
+                            textAlign = TextAlign.Justify,
+                            modifier = Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = {
+                                    val fullText = pageAyahs.joinToString(" ") { "${it.text} (${it.numberInSurah})" }
+                                    clipboardManager.setText(AnnotatedString(fullText))
+                                    Toast.makeText(context, "تم نسخ نص الصفحة", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = RoyalGold.copy(alpha = 0.3f))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "صفحة $pageNumber",
+                            color = SoftGold,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
