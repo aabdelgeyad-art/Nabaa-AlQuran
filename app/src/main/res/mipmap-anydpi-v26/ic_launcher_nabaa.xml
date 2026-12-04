@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#0B4F3A"
+                android:endColor="#05291E" />
+        </shape>
+    </background>
+    <foreground>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:fillColor="#00000000"
+                android:strokeColor="#D4AF37"
+                android:strokeWidth="2.5"
+                android:pathData="M54,18 L63,45 L90,54 L63,63 L54,90 L45,63 L18,54 L45,45 Z" />
+            <path
+                android:fillColor="#00000000"
+                android:strokeColor="#D4AF37"
+                android:strokeWidth="2.5"
+                android:pathData="M29,29 L79,29 L79,79 L29,79 Z" />
+            <path
+                android:fillColor="#FAF6EE"
+                android:strokeColor="#D4AF37"
+                android:strokeWidth="2"
+                android:pathData="M34,42 Q44,39 54,44 Q64,39 74,42 L74,68 Q64,65 54,70 Q44,65 34,68 Z" />
+            <path
+                android:fillColor="#00000000"
+                android:strokeColor="#D4AF37"
+                android:strokeWidth="2"
+                android:pathData="M54,44 L54,70" />
+            <path
+                android:fillColor="#D4AF37"
+                android:pathData="M54,26 A6,6 0 1,0 59,34 A5,5 0 1,1 54,26 Z" />
+        </vector>
+    </foreground>
+</adaptive-icon>
+
