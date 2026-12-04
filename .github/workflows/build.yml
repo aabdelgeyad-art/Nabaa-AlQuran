@@ -31,10 +31,10 @@ jobs:
           mkdir -p app/src/main/assets
           HOST="api.alquran.cloud"
           BASE="https://$HOST/v1/quran"
-          curl -L -s "$BASE/quran-uthmani" -o app/src/main/assets/quran_uthmani.json
-          curl -L -s "$BASE/quran-simple-clean" -o app/src/main/assets/quran_simple.json
-          curl -L -s "$BASE/ar.muyassar" -o app/src/main/assets/tafseer_muyassar.json
-          curl -L -s "https://alphacephei.com" -o model-ar.zip
+          curl -fL -s "$BASE/quran-uthmani" -o app/src/main/assets/quran_uthmani.json
+          curl -fL -s "$BASE/quran-simple-clean" -o app/src/main/assets/quran_simple.json
+          curl -fL -s "$BASE/ar.muyassar" -o app/src/main/assets/tafseer_muyassar.json
+          curl -fL -s "https://huggingface.co" -o model-ar.zip
           unzip -q model-ar.zip -d app/src/main/assets/
           mv app/src/main/assets/vosk-model-ar-mgb2-0.4 app/src/main/assets/model-ar
           rm -f model-ar.zip
