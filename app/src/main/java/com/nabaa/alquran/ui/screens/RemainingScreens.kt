@@ -407,9 +407,18 @@ fun HifzPlanScreen(onBack: () -> Unit) {
                     }
                 }
             }
+
             plans.forEach { (title, desc, prog) ->
                 Card(modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(desc, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+            
+            
