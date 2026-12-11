@@ -420,5 +420,145 @@ fun HifzPlanScreen(onBack: () -> Unit) {
             }
         }
     }
-}            
+}  
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FavoritesScreen(
+    favoriteAyahs: Set<Int>,
+    onToggleFavorite: (Int) -> Unit,
+    onBack: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("الآيات المفضلة", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        if (favoriteAyahs.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "لا توجد آيات مفضلة حاليًا",
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(favoriteAyahs.toList()) { ayahNum ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("آية محفوظة رقم: $ayahNum", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            IconButton(onClick = { onToggleFavorite(ayahNum) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = RoyalGold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatsAndSettingsScreen(
+    isStats: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    favoriteCount: Int,
+    onBack: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        if (isStats) "إحصائيات القراءة والحفظ" else "الإعدادات",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (isStats) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ملخص الإنجاز", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("عدد الآيات في المفضلة: $favoriteCount", fontSize = 15.sp)
+                        Text("الوضع الحالي: ${if (isDarkTheme) "الوضع الليلي" else "الوضع النهاري"}", fontSize = 15.sp)
+                    }
+                }
+            } else {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("الوضع الليلي (Dark Mode)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Switch(checked = isDarkTheme, onCheckedChange = { onToggleTheme() })
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("عن التطبيق", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text("نبأ القرآن - الإصدار 1.0.1", fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
             
