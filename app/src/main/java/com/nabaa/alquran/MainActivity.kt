@@ -2,6 +2,7 @@ package com.nabaa.alquran
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,11 @@ class MainActivity : ComponentActivity() {
                 var showSplash by remember { mutableStateOf(true) }
                 var currentRoute by remember { mutableStateOf("home") }
                 var favoriteAyahs by remember { mutableStateOf(setOf<Int>()) }
+
+                // عند الضغط على زر الرجوع في الهاتف: يرجع للرئيسية إذا كنت في أي صفحة فرعية
+                BackHandler(enabled = !showSplash && currentRoute != "home") {
+                    currentRoute = "home"
+                }
 
                 fun toggleFavorite(ayahNum: Int) {
                     favoriteAyahs = if (favoriteAyahs.contains(ayahNum)) {
