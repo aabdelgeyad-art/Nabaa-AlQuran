@@ -29,7 +29,8 @@ jobs:
         run: |
           set -e
           mkdir -p app/src/main/assets
-          API_BASE="https://alquran.cloud"
+          API_BASE="https://api.alquran.cloud"
+          
 
           curl -fL --retry 3 \
             "${API_BASE}/v1/quran/quran-uthmani" \
