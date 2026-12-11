@@ -1,6 +1,4 @@
-
 name: Build NabaaAlQuran APK
-
 
 on:
   push:
@@ -31,30 +29,33 @@ jobs:
         run: |
           set -e
           mkdir -p app/src/main/assets
+          API_BASE="https://alquran.cloud"
 
           curl -fL --retry 3 \
-            https://api.alquran.cloud/v1/quran/quran-uthmani \
+            "${API_BASE}/v1/quran/quran-uthmani" \
             -o app/src/main/assets/quran_uthmani.json
 
           curl -fL --retry 3 \
-            https://api.alquran.cloud/v1/quran/quran-simple-clean \
+            "${API_BASE}/v1/quran/quran-simple-clean" \
             -o app/src/main/assets/quran_simple.json
 
           curl -fL --retry 3 \
-            https://api.alquran.cloud/v1/quran/ar.muyassar \
+            "${API_BASE}/v1/quran/ar.muyassar" \
             -o app/src/main/assets/tafseer_muyassar.json
 
       - name: Download Arabic Speech Model
         run: |
           set -e
           cd app/src/main/assets
+          HF_BASE="https://huggingface.co"
 
           curl -fL --retry 3 \
-            https://huggingface.co/rhasspy/vosk-models/resolve/main/ar/vosk-model-ar-mgb2-0.4.zip \
+            "${HF_BASE}/rhasspy/vosk-models/resolve/main/ar/vosk-model-ar-mgb2-0.4.zip" \
             -o model-ar.zip
 
           unzip -q model-ar.zip
           mv vosk-model-ar-mgb2-0.4 model-ar
+          echo "vosk-model-ar-mgb2-0.4" > model-ar/uuid
           rm model-ar.zip
 
       - name: Set up JDK 17
@@ -64,16 +65,27 @@ jobs:
           distribution: temurin
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkey -v -keystore release.keystore -alias nabaa_key -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=NabaaAlQuran, OU=Dev, O=Nabaa, L=Aden, S=Aden, C=YE"
 
-      - name: Upload APK
+      - name: Build Release APK
+        run: gradle assembleRelease
+
+      - name: Sign Release APK
+        run: |
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          $BUILD_TOOLS/zipalign -v -p 4 "$UNSIGNED_APK" app-release-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out NabaaAlQuran-Release.apk app-release-aligned.apk
+
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: NabaaAlQuran-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: NabaaAlQuran-Release-APK
+          path: NabaaAlQuran-Release.apk
           
