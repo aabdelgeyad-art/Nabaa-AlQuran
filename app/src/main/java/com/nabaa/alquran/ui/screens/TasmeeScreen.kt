@@ -1,6 +1,7 @@
 package com.nabaa.alquran.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,17 +38,68 @@ import com.nabaa.alquran.ui.theme.NightBlueSurface
 import com.nabaa.alquran.ui.theme.PearlWhite
 import com.nabaa.alquran.ui.theme.RoyalGold
 import com.nabaa.alquran.ui.theme.SoftGold
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener
 import org.vosk.android.SpeechService
 import org.vosk.android.StorageService
+import java.io.File
+import java.net.URL
+import java.util.zip.ZipInputStream
+
+private suspend fun downloadAndExtractVoskModel(context: Context, onProgress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
+    val targetDir = File(context.filesDir, "vosk-model-ar")
+    if (targetDir.exists() && File(targetDir, "am/final.mdl").exists()) {
+        return@withContext targetDir
+    }
+    targetDir.deleteRecursively()
+    targetDir.mkdirs()
+
+    val modelUrl = URL("https://alphacephei.com"+ "/vosk/models/vosk-model-ar-mgb2-0.4.zip")
+    val conn = modelUrl.openConnection()
+    val totalBytes = conn.contentLength.coerceAtLeast(1)
+    var downloadedBytes = 0L
+
+    conn.getInputStream().use { input ->
+        ZipInputStream(input).use { zis ->
+            var entry = zis.nextEntry
+            val buffer = ByteArray(8192)
+            while (entry != null) {
+                val entryName = entry.name.substringAfter("/", "")
+                if (entryName.isNotEmpty()) {
+                    val outFile = File(targetDir, entryName)
+                    if (entry.isDirectory) {
+                        outFile.mkdirs()
+                    } else {
+                        outFile.parentFile?.mkdirs()
+                        outFile.outputStream().use { out ->
+                            var len: Int
+                            while (zis.read(buffer).also { len = it } > 0) {
+                                out.write(buffer, 0, len)
+                                downloadedBytes += len 
+                                val pct = ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(1, 99)
+                                withContext(Dispatchers.Main) { onProgress(pct) }
+                            }
+                        }
+                }
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+    }
+    targetDir
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasmeeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val surahs = remember { QuranRepository.getSurahs(context) }
     var selectedSurahIndex by remember { mutableStateOf(0) }
     var expandedSurahMenu by remember { mutableStateOf(false) }
@@ -60,6 +112,9 @@ fun TasmeeScreen(onBack: () -> Unit) {
     var hintLettersCount by remember { mutableStateOf(0) }
     var statusMessage by remember { mutableStateOf("جاري تجهيز محرك التسميع بدون إنترنت...") }
     var isModelReady by remember { mutableStateOf(false) }
+    var needModelDownload by remember { mutableStateOf(false) }
+    var isDownloadingModel by remember { mutableStateOf(false) }
+    var downloadPct by remember { mutableStateOf(0) }
     var isListening by remember { mutableStateOf(false) }
     var spokenPreview by remember { mutableStateOf("") }
     var isPlayingAudio by remember { mutableStateOf(false) }
@@ -79,6 +134,16 @@ fun TasmeeScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        val localDir = File(context.filesDir, "vosk-model-ar")
+        if (localDir.exists() && File(localDir, "am/final.mdl").exists()) {
+            try {
+                voskModel = withContext(Dispatchers.IO) { Model(localDir.absolutePath) }
+                isModelReady = true
+                statusMessage = "جاهز للتسميع بدون إنترنت — اضغط على الميكروفون وابدأ التلاوة"
+                return@LaunchedEffect
+            } catch (_: Exception) {}
+        }
+
         StorageService.unpack(
             context,
             "model-ar",
@@ -88,13 +153,36 @@ fun TasmeeScreen(onBack: () -> Unit) {
                 isModelReady = true
                 statusMessage = "جاهز للتسميع بدون إنترنت — اضغط على الميكروفون وابدأ التلاوة"
             },
-            { exception ->
-                statusMessage = "تعذر تحميل النموذج الصوتي: ${exception.message}"
+            {
+                needModelDownload = true
+                statusMessage = "اضغط على زر تحميل نموذج التسميع الذكي بالأسفل (مرة واحدة فقط)"
             }
         )
     }
 
-    fun normalizeArabic(s: String): String {
+    fun startDownloadModel() {
+        if (isDownloadingModel) return
+        isDownloadingModel = true
+        needModelDownload = false
+        statusMessage = "جاري تحميل نموذج التسميع الصوتي... 0%"
+        scope.launch {
+            try {
+                val dir = downloadAndExtractVoskModel(context) { pct ->
+                    downloadPct = pct
+                    statusMessage = "جاري تحميل نموذج التسميع الصوتي... $pct%"
+                }
+                voskModel = withContext(Dispatchers.IO) { Model(dir.absolutePath) }
+                isModelReady = true
+                isDownloadingModel = false
+                statusMessage = "تم التجهيز بنجاح! اضغط على الميكروفون وابدأ التلاوة بدون نت"
+            } catch (e: Exception) {
+                isDownloadingModel = false
+                needModelDownload = true
+                statusMessage = "فشل التحميل، تأكد من الإنترنت وحاول مجدداً: ${e.message}"
+            }
+        }
+    }
+        fun normalizeArabic(s: String): String {
         return s.replace(Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]"), "")
             .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ٱ", "ا")
             .replace("ة", "ه").replace("ى", "ي").replace("ؤ", "و").replace("ئ", "ي")
@@ -252,7 +340,6 @@ fun TasmeeScreen(onBack: () -> Unit) {
                     onExpandedChange = { expandedSurahMenu = !expandedSurahMenu }
                 ) {
                     OutlinedButton(
-                        
                         onClick = { expandedSurahMenu = true },
                         border = BorderStroke(1.dp, RoyalGold),
                         shape = RoundedCornerShape(12.dp),
@@ -304,6 +391,25 @@ fun TasmeeScreen(onBack: () -> Unit) {
                     color = SoftGold,
                     fontWeight = FontWeight.SemiBold
                 )
+                if (needModelDownload) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { startDownloadModel() },
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Rounded.Download, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("تحميل نموذج التسميع الذكي (مرة واحدة)", fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (isDownloadingModel) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { downloadPct / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = RoyalGold
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
 
                 val pageText = buildAnnotatedString {
@@ -483,25 +589,15 @@ fun TasmeeScreen(onBack: () -> Unit) {
                 onClick = { if (isModelReady) toggleOfflineListening() },
                 containerColor = if (isListening) Color(0xFFB71C1C) else RoyalGold,
                 shape = CircleShape,
-                                modifier = Modifier.size(66.dp)
+                modifier = Modifier.size(66.dp)
             ) {
-                if (!isModelReady) {
-                    CircularProgressIndicator(
-                        color = NightBlueHeader,
-                        modifier = Modifier.size(28.dp),
-                        strokeWidth = 3.dp
-                    )
-                } else {
-                    Icon(
-                        if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                        contentDescription = "ابدأ التسميع",
-                        tint = if (isListening) PearlWhite else NightBlueHeader,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
+                Icon(
+                    if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                    "تسميع",
+                    tint = if (isListening) Color.White else Color.Black,
+                    modifier = Modifier.size(32.dp)
+                )
             }
         }
     }
 }
-
-                
