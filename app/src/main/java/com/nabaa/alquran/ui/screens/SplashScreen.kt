@@ -37,7 +37,8 @@ fun SplashScreen(onTimeout: () -> Unit) {
     ) {
         // صورة أيقونة التطبيق كخلفية كاملة بشفافية أنيقة
         Image(
-            painter = painterResource(id = R.mipmap.ic_launcher),
+            painter = painterResource(id = R.drawable.nabaa_logo
+                                     ),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alpha = 0.16f,
@@ -67,6 +68,12 @@ fun SplashScreen(onTimeout: () -> Unit) {
                 fontSize = 28.sp,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
+              Image(
+                painter = painterResource(id = R.drawable.nabaa_logo),
+                contentDescription = "شعار التطبيق",
+                modifier = Modifier.size(120.dp)
+            )
+              
             Text(
                 text = "نَبْعُ القُرآن",
                 color = PearlWhite,
