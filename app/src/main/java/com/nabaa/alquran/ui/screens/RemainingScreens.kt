@@ -1,5 +1,6 @@
 package com.nabaa.alquran.ui.screens
 
+import android.content.Context
 import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,6 +26,22 @@ import com.nabaa.alquran.data.Ayah
 import com.nabaa.alquran.data.QuranRepository
 import com.nabaa.alquran.ui.theme.RoyalEmerald
 import com.nabaa.alquran.ui.theme.RoyalGold
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.URL
+
+private fun getLocalAyahFile(context: Context, reciterId: String, ayahNumber: Int): File {
+    val dir = File(context.filesDir, "reciters/$reciterId")
+    if (!dir.exists()) dir.mkdirs()
+    return File(dir, "$ayahNumber.mp3")
+}
+
+private fun isReciterDownloaded(context: Context, reciterId: String, totalAyahs: Int): Boolean {
+    val dir = File(context.filesDir, "reciters/$reciterId")
+    return dir.exists() && (dir.listFiles()?.size ?: 0) >= totalAyahs && totalAyahs > 0
+}
 
 @Composable
 private fun TopSectionBar(title: String, onBack: () -> Unit) {
@@ -39,28 +56,91 @@ private fun TopSectionBar(title: String, onBack: () -> Unit) {
 @Composable
 fun ListenScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val surahs = remember { QuranRepository.getSurahs(context) }
+    val allAyahNumbers = remember(surahs) { surahs.flatMap { s -> s.ayahs.map { it.number } } }
     val reciters = remember { QuranRepository.getReciters() }
+
     var selectedReciter by remember { mutableStateOf(reciters.first()) }
     var selectedSurah by remember { mutableStateOf(surahs.firstOrNull()) }
     var playingAyahIdx by remember { mutableStateOf(-1) }
+    var isBuffering by remember { mutableStateOf(false) }
+
+    val downloadProgressMap = remember { mutableStateMapOf<String, Float>() }
+    val downloadedReciters = remember {
+        mutableStateMapOf<String, Boolean>().apply {
+            reciters.forEach { put(it.id, isReciterDownloaded(context, it.id, allAyahNumbers.size)) }
+        }
+    }
+
     val mediaPlayer = remember { MediaPlayer() }
 
     fun playFromIndex(index: Int) {
         val ayahs = selectedSurah?.ayahs.orEmpty()
         if (index !in ayahs.indices) {
             playingAyahIdx = -1
+            isBuffering = false
             return
         }
         playingAyahIdx = index
+        val ayahNum = ayahs[index].number
+        val localFile = getLocalAyahFile(context, selectedReciter.id, ayahNum)
+
         try {
             mediaPlayer.reset()
-            mediaPlayer.setDataSource(QuranRepository.getAyahAudioUrl(selectedReciter.id, ayahs[index].number))
-            mediaPlayer.prepareAsync()
-            mediaPlayer.setOnPreparedListener { it.start() }
+            if (localFile.exists() && localFile.length() > 0L) {
+                isBuffering = false
+                mediaPlayer.setDataSource(localFile.absolutePath)
+                mediaPlayer.prepare()
+                mediaPlayer.start()
+            } else {
+                isBuffering = true
+                mediaPlayer.setDataSource(QuranRepository.getAyahAudioUrl(selectedReciter.id, ayahNum))
+                mediaPlayer.prepareAsync()
+                mediaPlayer.setOnPreparedListener {
+                    isBuffering = false
+                    it.start()
+                }
+            }
             mediaPlayer.setOnCompletionListener { playFromIndex(index + 1) }
         } catch (_: Exception) {
             playingAyahIdx = -1
+            isBuffering = false
+        }
+    }
+
+    fun startDownloadReciter(reciterId: String) {
+        if (downloadProgressMap.containsKey(reciterId) || allAyahNumbers.isEmpty()) return
+        downloadProgressMap[reciterId] = 0.01f
+        scope.launch(Dispatchers.IO) {
+            try {
+                val total = allAyahNumbers.size
+                allAyahNumbers.forEachIndexed { idx, ayahNum ->
+                    val targetFile = getLocalAyahFile(context, reciterId, ayahNum)
+                    if (!targetFile.exists() || targetFile.length() == 0L) {
+                        val url = URL(QuranRepository.getAyahAudioUrl(reciterId, ayahNum))
+                        url.openStream().use { input ->
+                            targetFile.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+                    if (idx % 10 == 0 || idx == total - 1) {
+                        val progress = (idx + 1).toFloat() / total.toFloat()
+                        withContext(Dispatchers.Main) {
+                            downloadProgressMap[reciterId] = progress
+                        }
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    downloadProgressMap.remove(reciterId)
+                    downloadedReciters[reciterId] = true
+                }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) {
+                    downloadProgressMap.remove(reciterId)
+                }
+            }
         }
     }
 
@@ -74,10 +154,49 @@ fun ListenScreen(onBack: () -> Unit) {
         TopSectionBar("الاستماع للقرآن الكريم", onBack)
         LazyRow(contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(reciters) { reciter ->
+                val isSelected = selectedReciter.id == reciter.id
+                val progress = downloadProgressMap[reciter.id]
+                val isDone = downloadedReciters[reciter.id] == true
+
                 FilterChip(
-                    selected = selectedReciter.id == reciter.id,
+                    selected = isSelected,
                     onClick = { selectedReciter = reciter },
-                    label = { Text(reciter.name) }
+                    label = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(reciter.name)
+                            when {
+                                progress != null -> {
+                                    CircularProgressIndicator(
+                                        progress = { progress },
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = RoyalGold
+                                    )
+                                }
+                                isDone -> {
+                                    Icon(
+                                        Icons.Rounded.CheckCircle,
+                                        contentDescription = "محمل بدون نت",
+                                        tint = Color(0xFF22C55E),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                else -> {
+                                    Icon(
+                                        Icons.Rounded.Download,
+                                        contentDescription = "تحميل القارئ",
+                                        tint = RoyalGold,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clickable { startDownloadReciter(reciter.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 )
             }
         }
@@ -93,18 +212,36 @@ fun ListenScreen(onBack: () -> Unit) {
                 ) {
                     Column {
                         Text(selectedSurah!!.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(selectedReciter.name, color = RoyalGold, fontSize = 13.sp)
+                        val statusText = when {
+                            downloadedReciters[selectedReciter.id] == true -> "${selectedReciter.name} • متاح بدون نت ✓"
+                            downloadProgressMap.containsKey(selectedReciter.id) -> "${selectedReciter.name} • جاري التحميل (${((downloadProgressMap[selectedReciter.id] ?: 0f) * 100).toInt()}%)"
+                            else -> selectedReciter.name
+                        }
+                        Text(statusText, color = RoyalGold, fontSize = 13.sp)
                     }
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isBuffering) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp).padding(end = 6.dp),
+                                strokeWidth = 2.dp,
+                                color = RoyalGold
+                            )
+                        }
                         IconButton(onClick = {
                             if (playingAyahIdx != -1) {
                                 try { mediaPlayer.stop() } catch (_: Exception) {}
                                 playingAyahIdx = -1
+                                isBuffering = false
                             } else {
                                 playFromIndex(0)
                             }
                         }) {
-                            Icon(if (playingAyahIdx != -1) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null, tint = RoyalGold, modifier = Modifier.size(32.dp))
+                            Icon(
+                                if (playingAyahIdx != -1) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                null,
+                                tint = RoyalGold,
+                                modifier = Modifier.size(32.dp)
+                            )
                         }
                     }
                 }
@@ -275,79 +412,4 @@ fun HifzPlanScreen(onBack: () -> Unit) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(desc, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth(), color = RoyalEmerald)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun FavoritesScreen(favoriteAyahs: Set<Int>, onToggleFavorite: (Int) -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val allAyahs = remember { QuranRepository.getSurahs(context).flatMap { it.ayahs } }
-    val favList = remember(favoriteAyahs) { allAyahs.filter { favoriteAyahs.contains(it.number) } }
-
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TopSectionBar("الآيات المحفوظة في المفضلة", onBack)
-        if (favList.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("لا توجد آيات محفوظة بعد. اضغط على أي آية في المصحف لحفظها.")
-            }
-        } else {
-            LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(favList) { ayah ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${ayah.surahName} - آية ${ayah.numberInSurah}", fontWeight = FontWeight.Bold, color = RoyalEmerald)
-                                IconButton(onClick = { onToggleFavorite(ayah.number) }) {
-                                    Icon(Icons.Rounded.Delete, null, tint = Color.Red)
-                                }
-                            }
-                            Text(ayah.text, fontSize = 17.sp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun StatsAndSettingsScreen(
-    isStats: Boolean,
-    isDarkTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    favoriteCount: Int,
-    onBack: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TopSectionBar(if (isStats) "إحصائيات التلاوة والحفظ" else "الإعدادات", onBack)
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isStats) {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("عدد سور المصحف المتاحة: 114 سورة (604 وجه)", fontWeight = FontWeight.Bold)
-                        Text("الآيات المحفوظة في المفضلة: $favoriteCount آية")
-                        Text("حالة المصحف: يعمل بدون إنترنت بالكامل ✓", color = RoyalEmerald, fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Row(
-                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("الوضع الليلي المريح للعين", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Switch(checked = isDarkTheme, onCheckedChange = { onToggleTheme() })
-                    }
-                }
-            }
-        }
-    }
-}
-
+                        
