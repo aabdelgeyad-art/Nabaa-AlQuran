@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
@@ -13,16 +12,31 @@ android {
         applicationId = "com.nabaa.alquran"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
+
+    androidResources {
+        noCompress += listOf("mdl", "fst", "lat", "stats", "mat", "conf", "int", "txt", "uuid")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
