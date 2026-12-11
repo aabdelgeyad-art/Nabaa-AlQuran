@@ -435,7 +435,7 @@ fun FavoritesScreen(
                 title = { Text("الآيات المفضلة", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = "رجوع")
                     }
                 }
             )
@@ -476,7 +476,7 @@ fun FavoritesScreen(
                         ) {
                             Text("آية محفوظة رقم: $ayahNum", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             IconButton(onClick = { onToggleFavorite(ayahNum) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = RoyalGold)
+                                Icon(Icons.Rounded.Delete, contentDescription = "حذف", tint = RoyalGold)
                             }
                         }
                     }
@@ -506,7 +506,7 @@ fun StatsAndSettingsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = "رجوع")
                     }
                 }
             )
