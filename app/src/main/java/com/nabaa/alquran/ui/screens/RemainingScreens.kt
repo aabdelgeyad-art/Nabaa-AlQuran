@@ -420,5 +420,5 @@ fun HifzPlanScreen(onBack: () -> Unit) {
             }
         }
     }
-            
+}            
             
