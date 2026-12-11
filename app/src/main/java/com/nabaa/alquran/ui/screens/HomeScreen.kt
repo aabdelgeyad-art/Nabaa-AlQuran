@@ -58,7 +58,8 @@ fun HomeScreen(isDarkTheme: Boolean, onToggleTheme: () -> Unit, onSectionClick: 
     ) {
         // صورة أيقونة التطبيق نفسها كخلفية كاملة للواجهة بشفافية هادئة وأنيقة
         Image(
-            painter = painterResource(id = R.mipmap.ic_launcher),
+            painter = painterResource(id = R.drawable.nabaa_logo
+                                     ),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alpha = 0.14f,
